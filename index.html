@@ -545,7 +545,7 @@
       <h1 class="boot-title">进入陈晓琦的<br><em>创意世界</em></h1>
       <div class="boot-line"><span id="bootBar"></span></div>
       <div class="boot-status"><span id="bootText">正在载入视觉档案</span><b id="bootPercent">0%</b></div>
-      <button class="btn btn-primary" id="enterBtn" type="button" disabled>进入游戏世界 <span>↗</span></button>
+      <button class="btn btn-primary" id="enterBtn" type="button">进入游戏世界 <span>↗</span></button>
     </div>
   </div>
 
@@ -877,6 +877,17 @@
           enterBtn.disabled = false;
         }
       }, 90);
+      // Keep the intro from trapping mobile browsers that pause short timers while loading.
+      setTimeout(() => {
+        if (loaded < 100) {
+          loaded = 100;
+          clearInterval(bootTimer);
+          $('#bootBar').style.width = '100%';
+          $('#bootPercent').textContent = '100%';
+          $('#bootText').textContent = '视觉档案已就绪';
+          enterBtn.disabled = false;
+        }
+      }, 2500);
       enterBtn.addEventListener('click', () => {
         boot.classList.add('is-gone');
         $('#questLog').classList.remove('hidden');
