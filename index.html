@@ -110,6 +110,8 @@
     .boot-status { display: flex; justify-content: space-between; margin: 10px 0 28px; color: var(--muted); font-size: 12px; }
 
     .btn {
+      position: relative;
+      overflow: hidden;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -124,6 +126,17 @@
       cursor: pointer;
       transition: transform .25s ease, background .25s ease, border-color .25s ease;
     }
+    .btn::after {
+      content: "";
+      position: absolute;
+      inset: -2px auto -2px -45%;
+      width: 34%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,.26), transparent);
+      transform: skewX(-18deg);
+      transition: left .55s ease;
+      pointer-events: none;
+    }
+    .btn:hover::after { left: 118%; }
     .btn:hover { transform: translateY(-2px); border-color: rgba(255, 255, 255, .34); }
     .btn-primary { background: var(--acid); color: var(--ink); border-color: var(--acid); }
     .btn-primary:hover { background: #ccff8f; }
@@ -187,6 +200,8 @@
       mask-image: linear-gradient(to bottom, black, transparent 78%);
     }
     .orb {
+      --orb-x: 0px;
+      --orb-y: 0px;
       position: absolute;
       right: 6vw;
       top: 15vh;
@@ -205,7 +220,10 @@
     .orb::before { inset: 13%; animation: spin 18s linear infinite; border-left-color: var(--cyan); }
     .orb::after { inset: 31%; background: radial-gradient(circle at 30% 25%, rgba(255,255,255,.5), rgba(185,255,98,.08) 17%, transparent 57%); box-shadow: 0 0 100px rgba(185,255,98,.09); }
     .orb-note { position: absolute; right: 4%; top: 48%; color: var(--muted); transform: rotate(90deg); font-size: 10px; letter-spacing: .2em; }
-    @keyframes breathe { 50% { transform: scale(1.035) rotate(2deg); } }
+    @keyframes breathe {
+      0%, 100% { transform: translate3d(var(--orb-x), var(--orb-y), 0) scale(1) rotate(0); }
+      50% { transform: translate3d(var(--orb-x), var(--orb-y), 0) scale(1.035) rotate(2deg); }
+    }
     @keyframes spin { to { transform: rotate(360deg); } }
 
     .hero-content { position: relative; z-index: 2; width: min(1050px, 100%); }
@@ -311,6 +329,17 @@
       background: linear-gradient(to top, rgba(7,17,15,.94), transparent 55%);
       pointer-events: none;
     }
+    .work-card::before {
+      content: "";
+      position: absolute;
+      z-index: 2;
+      inset: 0;
+      background: radial-gradient(circle at var(--glow-x, 50%) var(--glow-y, 50%), rgba(185,255,98,.18), transparent 34%);
+      opacity: 0;
+      transition: opacity .35s ease;
+      pointer-events: none;
+    }
+    .work-card:hover::before { opacity: 1; }
     .work-card img { width: 100%; height: 100%; object-fit: cover; transition: transform .7s cubic-bezier(.2,.8,.2,1), filter .5s ease; }
     .work-card:hover img { transform: scale(1.035); filter: saturate(1.08); }
     .campaign-card { aspect-ratio: 1.34; }
@@ -484,8 +513,9 @@
     .toast { position: fixed; z-index: 450; left: 50%; bottom: 26px; transform: translate(-50%, 30px); padding: 12px 18px; border: 1px solid rgba(185,255,98,.35); border-radius: 999px; background: #10211d; color: var(--acid); font-size: 12px; opacity: 0; pointer-events: none; transition: .35s ease; }
     .toast.show { transform: translate(-50%, 0); opacity: 1; }
 
-    .reveal { opacity: 0; transform: translateY(30px); transition: opacity .8s ease, transform .8s ease; }
+    .reveal { opacity: 0; transform: translateY(34px) scale(.985); filter: blur(5px); transition: opacity .8s ease, transform .8s ease, filter .8s ease; }
     .reveal.in-view { opacity: 1; transform: none; }
+    .reveal.in-view { filter: none; }
 
     @media (max-width: 1100px) {
       .quest-log { display: none; }
@@ -546,7 +576,7 @@
 
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-      .reveal { opacity: 1; transform: none; }
+      .reveal { opacity: 1; transform: none; filter: none; }
     }
   </style>
 </head>
@@ -863,24 +893,52 @@
       let musicMaster;
       let musicTimer;
       let musicPlaying = false;
-      let noteIndex = 0;
-      const musicNotes = [220, 277.18, 329.63, 415.3, 329.63, 277.18];
+      let musicStep = 0;
+      const chordProgression = [
+        [110, 138.59, 164.81, 220],
+        [92.5, 116.54, 146.83, 185],
+        [82.41, 110, 138.59, 164.81],
+        [98, 123.47, 146.83, 196]
+      ];
+      const melodyPatterns = [
+        [440, 554.37, 659.25, 830.61, 659.25, 554.37, 493.88, 659.25],
+        [369.99, 493.88, 587.33, 739.99, 587.33, 493.88, 440, 554.37]
+      ];
 
-      const playCrystalNote = () => {
+      const playVoice = (frequency, type, volume, attack, release, detune = 0) => {
         if (!audioContext || !musicPlaying) return;
         const now = audioContext.currentTime;
         const oscillator = audioContext.createOscillator();
         const gain = audioContext.createGain();
-        oscillator.type = 'sine';
-        oscillator.frequency.setValueAtTime(musicNotes[noteIndex % musicNotes.length], now);
-        oscillator.detune.setValueAtTime(noteIndex % 2 ? 7 : -7, now);
+        oscillator.type = type;
+        oscillator.frequency.setValueAtTime(frequency, now);
+        oscillator.detune.setValueAtTime(detune, now);
         gain.gain.setValueAtTime(.0001, now);
-        gain.gain.exponentialRampToValueAtTime(.055, now + .04);
-        gain.gain.exponentialRampToValueAtTime(.0001, now + 2.6);
+        gain.gain.exponentialRampToValueAtTime(volume, now + attack);
+        gain.gain.exponentialRampToValueAtTime(.0001, now + release);
         oscillator.connect(gain).connect(musicMaster);
         oscillator.start(now);
-        oscillator.stop(now + 2.7);
-        noteIndex += 1;
+        oscillator.stop(now + release + .1);
+      };
+
+      const playMusicStep = () => {
+        if (!audioContext || !musicPlaying) return;
+        const step = musicStep % 32;
+        const chord = chordProgression[Math.floor(step / 8)];
+        const melody = melodyPatterns[Math.floor(musicStep / 32) % melodyPatterns.length];
+
+        if (step % 8 === 0) {
+          chord.forEach((frequency, index) => playVoice(frequency, index % 2 ? 'triangle' : 'sine', .018, .55, 6.8, index * 3 - 4));
+        }
+        if (step % 4 === 0) playVoice(chord[0] / 2, 'sine', .07, .025, 1.15);
+        if ([1, 3, 6].includes(step % 8)) {
+          const note = melody[(step + Math.floor(musicStep / 8)) % melody.length];
+          playVoice(note, 'sine', .038, .025, 2.1, Math.random() * 10 - 5);
+        }
+        if (step % 8 === 7 && Math.random() > .35) {
+          playVoice(chord[2] * 4, 'sine', .018, .01, 1.4, Math.random() * 18 - 9);
+        }
+        musicStep += 1;
       };
 
       const createMusic = () => {
@@ -902,7 +960,7 @@
           const lfoGain = audioContext.createGain();
           oscillator.type = index ? 'triangle' : 'sine';
           oscillator.frequency.value = frequency;
-          gain.gain.value = index ? .035 : .05;
+          gain.gain.value = index ? .022 : .032;
           lfo.frequency.value = index ? .09 : .065;
           lfoGain.gain.value = index ? .014 : .018;
           lfo.connect(lfoGain).connect(gain.gain);
@@ -918,9 +976,9 @@
         musicPlaying = shouldPlay;
         if (shouldPlay) {
           await audioContext.resume();
-          playCrystalNote();
+          playMusicStep();
           clearInterval(musicTimer);
-          musicTimer = setInterval(playCrystalNote, 2400);
+          musicTimer = setInterval(playMusicStep, 620);
         } else {
           clearInterval(musicTimer);
           await audioContext.suspend();
@@ -1135,7 +1193,10 @@
       const observer = new IntersectionObserver(entries => {
         entries.forEach(entry => { if (entry.isIntersecting) entry.target.classList.add('in-view'); });
       }, { threshold: .12 });
-      $$('.reveal').forEach(el => observer.observe(el));
+      $$('.reveal').forEach((el, index) => {
+        el.style.transitionDelay = `${Math.min(index % 4, 3) * 90}ms`;
+        observer.observe(el);
+      });
 
       addEventListener('scroll', () => $('#siteHeader').classList.toggle('is-scrolled', scrollY > 28), { passive: true });
 
@@ -1160,12 +1221,21 @@
       }
 
       if (!reduceMotion && matchMedia('(pointer: fine)').matches) {
+        const orb = $('.orb');
+        addEventListener('mousemove', e => {
+          const x = (e.clientX / innerWidth - .5) * 26;
+          const y = (e.clientY / innerHeight - .5) * 18;
+          orb.style.setProperty('--orb-x', `${x}px`);
+          orb.style.setProperty('--orb-y', `${y}px`);
+        });
         $$('.tilt').forEach(card => {
           card.addEventListener('mousemove', e => {
             const r = card.getBoundingClientRect();
             const x = (e.clientX - r.left) / r.width - .5;
             const y = (e.clientY - r.top) / r.height - .5;
             card.style.transform = `perspective(900px) rotateY(${x * 4}deg) rotateX(${y * -4}deg)`;
+            card.style.setProperty('--glow-x', `${(x + .5) * 100}%`);
+            card.style.setProperty('--glow-y', `${(y + .5) * 100}%`);
           });
           card.addEventListener('mouseleave', () => card.style.transform = '');
         });
